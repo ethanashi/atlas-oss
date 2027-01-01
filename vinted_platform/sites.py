@@ -1473,6 +1473,46 @@ _KA_VALIDATORS: OrderedDict[str, tuple[dict[str, str], list[dict[str, Any]]]] = 
 
 
 
+_NOMINATIM_CACHE: dict[str, tuple[float, float] | None] = {}
+
+
+def _nominatim_geocode(location: str, country_code: str = "") -> tuple[float, float] | None:
+    """Resolve a city name or postal code via OpenStreetMap Nominatim (cached per process)."""
+    loc = _str(location)
+    cc = _str(country_code).lower()
+    if not loc:
+        return None
+    cache_key = f"{cc}:{loc.lower()}"
+    if cache_key in _NOMINATIM_CACHE:
+        return _NOMINATIM_CACHE[cache_key]
+    import urllib.request
+    from urllib.parse import urlencode as _urlencode
+
+    params: dict[str, str] = {"format": "json", "limit": "1"}
+    if re.match(r"^\d{5}$", loc) and cc == "mx":
+        params["postalcode"] = loc
+        params["country"] = "Mexico"
+    else:
+        params["q"] = f"{loc}, Mexico" if cc == "mx" else loc
+        if cc:
+            params["countrycodes"] = cc
+    url = f"https://nominatim.openstreetmap.org/search?{_urlencode(params)}"
+    result: tuple[float, float] | None = None
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "AtlasOSS/1.0 (+local-selfhost)"})
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            data = _json.loads(resp.read(65536).decode("utf-8", "replace"))
+        if isinstance(data, list) and data:
+            rlat = float(data[0]["lat"])
+            rlng = float(data[0]["lon"])
+            result = (rlat, rlng)
+    except Exception:
+        result = None
+    if len(_NOMINATIM_CACHE) < 512:
+        _NOMINATIM_CACHE[cache_key] = result
+    return result
+
+
 # ---------------------------------------------------------- Facebook Marketplace
 def fetch_facebook_items(
     query: str,
@@ -1481,6 +1521,7 @@ def fetch_facebook_items(
     lat: float | None = None,
     lng: float | None = None,
     radius_km: int = 65,
+    currency: str = "",
     max_price: float | None = None,
     min_price: float | None = None,
     per_page: int = 24,
@@ -1495,23 +1536,38 @@ def fetch_facebook_items(
     from vinted_platform import fbm_bridge
 
     state = _state if _state is not None else _new_state()
+    loc_clean = _str(location)
+    # Allow optional radius suffix in location, e.g. "42500, 30km" or "Actopan, 40km"
+    rad_match = re.search(r"(?:,|\s)+(\d{1,3})\s*km\s*$", loc_clean, re.I)
+    if rad_match:
+        radius_km = max(1, min(500, int(rad_match.group(1))))
+        loc_clean = loc_clean[: rad_match.start()].strip().rstrip(",")
+    elif os.environ.get("ATLAS_FB_RADIUS_KM"):
+        try:
+            radius_km = max(1, min(500, int(os.environ["ATLAS_FB_RADIUS_KM"])))
+        except ValueError:
+            pass
     # The small stateless request needs coordinates. City names the bridge knows resolve
-    # locally; a zip code or any other US place is geocoded once per process (a sub-1 KB
-    # request, cached) so those users are not pushed onto the ~150 KB page path.
+    # locally; Mexican postal codes/cities resolve via Nominatim; US places via OfferUp.
     if (lat is None or lng is None) and http_client is None and browser_runner is None and not use_browser:
-        rlat, rlng = fbm_bridge.resolve_location_coords(location, lat, lng)
+        rlat, rlng = fbm_bridge.resolve_location_coords(loc_clean, lat, lng)
         if rlat is None or rlng is None:
-            loc_text = _str(location)
-            is_zip = bool(re.match(r"^\d{5}$", loc_text))
-            try:
-                geo = _offerup_geocode(loc_text if is_zip else "", "" if is_zip else loc_text, proxy_url, None)
-            except Exception:
-                geo = None
+            geo = None
+            if _str(currency).upper() == "MXN":
+                geo = _nominatim_geocode(loc_clean, "mx")
+            if geo is None:
+                is_zip = bool(re.match(r"^\d{5}$", loc_clean))
+                try:
+                    geo = _offerup_geocode(loc_clean if is_zip else "", "" if is_zip else loc_clean, proxy_url, None)
+                except Exception:
+                    geo = None
+            if geo is None:
+                geo = _nominatim_geocode(loc_clean, "")
             if geo is not None:
                 lat, lng = geo
     items = fbm_bridge.fetch_facebook_marketplace(
         query,
-        location=location,
+        location=loc_clean,
         lat=lat,
         lng=lng,
         radius_km=radius_km,
@@ -2690,6 +2746,7 @@ def fetch_site_items(
     *,
     domain: str = "www.vinted.com",
     location: str = "",
+    currency: str = "",
     category: str = "",
     owner_only: bool | None = None,
     max_price: float | None = None,
@@ -2779,6 +2836,7 @@ def fetch_site_items(
                         kwargs["owner_only"] = owner_only
                 elif key == "facebook":
                     kwargs["location"] = location or str(meta.get("default_location") or "phoenix")
+                    kwargs["currency"] = currency
                     kwargs["browser_runner"] = browser_runner
                     kwargs["use_browser"] = use_browser
                 elif key == "mercari":

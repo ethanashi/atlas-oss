@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Atlas contributors
 /* Atlas service worker: app shell cache so the app opens offline; API and MCP always live. */
-const VERSION = 'atlas-v8';
+const VERSION = 'atlas-v9';
 const SHELL_CACHE = `${VERSION}-shell`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 

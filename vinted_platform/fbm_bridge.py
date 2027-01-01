@@ -24,6 +24,7 @@ import os
 import re
 import shutil
 import subprocess
+import unicodedata
 from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urlencode
@@ -66,6 +67,79 @@ _CITY_COORDS: dict[str, tuple[float, float]] = {
     "barcelona": (41.3874, 2.1686),
     "amsterdam": (52.3676, 4.9041),
     "warsaw": (52.2297, 21.0122),
+    # Mexico
+    "ciudad de mexico": (19.4326, -99.1332),
+    "cdmx": (19.4326, -99.1332),
+    "mexico city": (19.4326, -99.1332),
+    "mexico": (19.4326, -99.1332),
+    "df": (19.4326, -99.1332),
+    "guadalajara": (20.6597, -103.3496),
+    "zapopan": (20.7214, -103.3918),
+    "tlaquepaque": (20.6409, -103.2933),
+    "monterrey": (25.6866, -100.3161),
+    "san pedro garza garcia": (25.6573, -100.4024),
+    "guadalupe": (25.6768, -100.2565),
+    "apodaca": (25.7817, -100.1886),
+    "puebla": (19.0414, -98.2063),
+    "tijuana": (32.5149, -117.0382),
+    "leon": (21.1250, -101.6860),
+    "ciudad juarez": (31.6904, -106.4245),
+    "juarez": (31.6904, -106.4245),
+    "merida": (20.9674, -89.5926),
+    "cancun": (21.1619, -86.8515),
+    "playa del carmen": (20.6296, -87.0739),
+    "queretaro": (20.5888, -100.3899),
+    "san luis potosi": (22.1565, -100.9855),
+    "aguascalientes": (21.8853, -102.2916),
+    "hermosillo": (29.0729, -110.9559),
+    "saltillo": (25.4232, -101.0053),
+    "mexicali": (32.6245, -115.4523),
+    "culiacan": (24.8091, -107.3940),
+    "chihuahua": (28.6353, -106.0889),
+    "morelia": (19.7060, -101.1950),
+    "toluca": (19.2826, -99.6557),
+    "veracruz": (19.1738, -96.1342),
+    "acapulco": (16.8531, -99.8237),
+    "torreon": (25.5428, -103.4068),
+    "reynosa": (26.0508, -98.2979),
+    "tampico": (22.2331, -97.8611),
+    "durango": (24.0277, -104.6532),
+    "oaxaca": (17.0732, -96.7266),
+    "tuxtla gutierrez": (16.7528, -93.1152),
+    "tuxtla": (16.7528, -93.1152),
+    "villahermosa": (17.9895, -92.9475),
+    "mazatlan": (23.2494, -106.4111),
+    "pachuca": (20.1011, -98.7591),
+    "cuernavaca": (18.9242, -99.2216),
+    "xalapa": (19.5438, -96.9102),
+    "celaya": (20.5289, -100.8157),
+    "irapuato": (20.6767, -101.3563),
+    "ensenada": (31.8667, -116.5964),
+    "matamoros": (25.8690, -97.5027),
+    "nuevo laredo": (27.4763, -99.5164),
+    "los mochis": (25.7905, -108.9859),
+    "tepic": (21.5041, -104.8946),
+    "campeche": (19.8301, -90.5349),
+    "colima": (19.2452, -103.7241),
+    "la paz": (24.1426, -110.3128),
+    "zacatecas": (22.7709, -102.5832),
+    "tlaxcala": (19.3182, -98.2375),
+    "puerto vallarta": (20.6534, -105.2253),
+    "cabo san lucas": (22.8905, -109.9167),
+    "los cabos": (23.0543, -109.7082),
+    "ciudad obregon": (27.4828, -109.9304),
+    "ciudad victoria": (23.7369, -99.1411),
+    "chetumal": (18.5001, -88.2961),
+    "coatzacoalcos": (18.1345, -94.4589),
+    "uruapan": (19.4112, -102.0564),
+    "tehuacan": (18.4631, -97.3929),
+    "tapachula": (14.9069, -92.2618),
+    "manzanillo": (19.0522, -104.3158),
+    "ecatepec": (19.6018, -99.0507),
+    "naucalpan": (19.4785, -99.2396),
+    "tlalnepantla": (19.5400, -99.1954),
+    "nezahualcoyotl": (19.4006, -99.0148),
+    "metepec": (19.2512, -99.6048),
 }
 
 
@@ -127,6 +201,8 @@ def _parse_price_text(text: str) -> tuple[float | None, str]:
         currency = "EUR"
     elif "£" in raw or re.search(r"\bGBP\b", raw, re.I):
         currency = "GBP"
+    elif "MX$" in raw or re.search(r"\bMXN\b", raw, re.I):
+        currency = "MXN"
     elif "CA$" in raw or "C$" in raw or re.search(r"\bCAD\b", raw, re.I):
         currency = "CAD"
     elif "$" in raw or re.search(r"\bUSD\b", raw, re.I):
@@ -169,7 +245,8 @@ def resolve_location_coords(
     coord_match = re.match(r"^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$", loc)
     if coord_match:
         return float(coord_match.group(1)), float(coord_match.group(2))
-    key = re.sub(r"\s+", " ", loc.split(",")[0].strip().lower())
+    raw_key = unicodedata.normalize("NFKD", loc.split(",")[0].strip().lower())
+    key = re.sub(r"\s+", " ", "".join(ch for ch in raw_key if not unicodedata.combining(ch)))
     if key in _CITY_COORDS:
         return _CITY_COORDS[key]
     return None, None
@@ -1282,7 +1359,7 @@ def _facebook_gql_listings(response: Any) -> list[dict[str, Any]]:
         if not item or item["item_id"] in seen:
             continue
         price_obj = listing.get("listing_price")
-        if isinstance(price_obj, dict):
+        if isinstance(price_obj, dict) and not _str(price_obj.get("currency")):
             _, cur = _parse_price_text(_str(price_obj.get("formatted_amount")))
             if cur:
                 item["currency"] = cur

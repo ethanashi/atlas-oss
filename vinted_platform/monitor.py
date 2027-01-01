@@ -842,9 +842,13 @@ def scan_watchlist(
         for site_key in target_sites:
             # The site filters by its own currency: a snipe priced in another one sends
             # its cap converted (with headroom); the exact check happens per listing below.
+            target_site_cur = _fx.site_currency(site_key, domain if site_key == "vinted" else "", location)
+            wl_cur = str(watchlist.get("currency") or "").strip().upper()
+            if site_key == "facebook" and target_site_cur == "USD" and wl_cur == "MXN":
+                target_site_cur = "MXN"
             site_cap = _fx.fetch_cap(
                 watchlist.get("max_price"), watchlist.get("currency"),
-                _fx.site_currency(site_key, domain if site_key == "vinted" else "", location), fx_rates,
+                target_site_cur, fx_rates,
             )
             before = _site_health_snapshot(_sites, site_key)
             started_at = time.monotonic()
@@ -854,6 +858,7 @@ def scan_watchlist(
                     str(watchlist.get("query") or ""),
                     domain=domain,
                     location=location,
+                    currency=wl_cur,
                     max_price=site_cap,
                     min_price=None,
                     per_page=_int(watchlist.get("per_page"), 24) or 24,

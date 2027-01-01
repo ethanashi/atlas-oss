@@ -50,7 +50,7 @@ CURRENCY_META: dict[str, tuple[str, int, bool, str, str]] = {
 
 # What the Settings "Show prices in" list offers (plus "each listing's own").
 DISPLAY_CURRENCIES: tuple[str, ...] = (
-    "USD", "GBP", "EUR", "CAD", "AUD", "PLN", "SEK", "DKK", "CZK", "CHF", "RON", "NOK", "HUF",
+    "USD", "MXN", "GBP", "EUR", "CAD", "AUD", "PLN", "SEK", "DKK", "CZK", "CHF", "RON", "NOK", "HUF",
 )
 
 COUNTRY_CURRENCY: dict[str, str] = {
@@ -126,6 +126,20 @@ _CA_PLACES = {
     "hamilton", "kitchener", "stjohns", "moncton", "kelowna", "canada", "mississauga",
     "londonon", "barrie", "windsor", "kingston", "guelph", "oshawa",
 }
+_MX_PLACES = {
+    "mexico", "cdmx", "ciudaddemexico", "mexicocity", "df", "guadalajara", "zapopan", "tlaquepaque",
+    "tonala", "tlajomulco", "monterrey", "sanpedrogarzagarcia", "guadalupe", "apodaca", "sannicolas",
+    "puebla", "tijuana", "leon", "juarez", "ciudadjuarez", "merida", "cancun", "queretaro",
+    "sanluispotosi", "aguascalientes", "hermosillo", "saltillo", "mexicali", "culiacan", "chihuahua",
+    "morelia", "toluca", "veracruz", "acapulco", "torreon", "reynosa", "tampico", "durango",
+    "oaxaca", "tuxtla", "tuxtlagutierrez", "villahermosa", "mazatlan", "pachuca", "cuernavaca",
+    "xalapa", "celaya", "irapuato", "ensenada", "matamoros", "nuevolaredo", "playadelcarmen",
+    "losmochis", "tepic", "campeche", "colima", "lapaz", "zacatecas", "tlaxcala", "puertovallarta",
+    "cabosanlucas", "loscabos", "coatzacoalcos", "minatitlan", "pozarica", "orizaba", "cordoba",
+    "tapachula", "ciudadobregon", "obregon", "nogales", "piedrasnegras", "monclova", "uruapan",
+    "zamora", "tehuacan", "chetumal", "ciudadvictoria", "victoria", "manzanillo",
+    "gomezpalacio", "lerdo", "metepec", "ecatepec", "naucalpan", "tlalnepantla", "nezahualcoyotl",
+}
 _CL_GB_CITIES = {"london", "manchester", "birmingham", "glasgow", "edinburgh", "leeds", "liverpool", "bristol",
                  "aberdeen", "belfast", "brighton", "cardiff", "oxford", "cambridgeuk", "newcastle", "nottingham"}
 
@@ -147,9 +161,13 @@ def _host(domain: Any) -> str:
 
 
 def _place_country(location: Any) -> str:
-    loc = re.sub(r"[^a-z]", "", str(location or "").strip().lower().split(",")[0])
+    import unicodedata
+    raw = unicodedata.normalize("NFKD", str(location or "").strip().lower().split(",")[0])
+    loc = re.sub(r"[^a-z]", "", "".join(ch for ch in raw if not unicodedata.combining(ch)))
     if loc in _CA_PLACES:
         return "CA"
+    if loc in _MX_PLACES:
+        return "MX"
     return ""
 
 
@@ -207,7 +225,7 @@ def listing_country(item: dict[str, Any] | None) -> str:
     if site in SITE_COUNTRY:
         return SITE_COUNTRY[site]
     cur = resolve_currency(it)
-    for country, code in (("US", "USD"), ("CA", "CAD"), ("GB", "GBP"), ("PL", "PLN"), ("AU", "AUD"),
+    for country, code in (("US", "USD"), ("MX", "MXN"), ("CA", "CAD"), ("GB", "GBP"), ("PL", "PLN"), ("AU", "AUD"),
                           ("RO", "RON"), ("DE", "EUR"), ("CH", "CHF"), ("SE", "SEK"), ("DK", "DKK"), ("CZ", "CZK")):
         if cur == code:
             return country
