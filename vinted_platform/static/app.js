@@ -97,7 +97,7 @@
     PLN: 'pl-PL', SEK: 'sv-SE', DKK: 'da-DK', NOK: 'nb-NO', CZK: 'cs-CZ', HUF: 'hu-HU', RON: 'ro-RO', CHF: 'de-CH', JPY: 'ja-JP',
   };
   const CURRENCY_NAME = {
-    USD: 'US dollars', GBP: 'British pounds', EUR: 'Euros', CAD: 'Canadian dollars', AUD: 'Australian dollars',
+    USD: 'US dollars', MXN: 'Mexican pesos', GBP: 'British pounds', EUR: 'Euros', CAD: 'Canadian dollars', AUD: 'Australian dollars',
     PLN: 'Polish złoty', SEK: 'Swedish kronor', DKK: 'Danish kroner', CZK: 'Czech koruna', CHF: 'Swiss francs',
     RON: 'Romanian lei', NOK: 'Norwegian kroner', HUF: 'Hungarian forint',
   };
@@ -125,6 +125,7 @@
      Ids the plan does not include drop out, so a free user in Germany gets Vinted and Facebook. */
   const COUNTRIES = [
     { id: 'US', label: 'United States', cur: 'USD', sites: ['facebook', 'offerup', 'craigslist', 'mercari', 'vinted'] },
+    { id: 'MX', label: 'Mexico', cur: 'MXN', sites: ['facebook'] },
     { id: 'CA', label: 'Canada', cur: 'CAD', sites: ['facebook', 'kijiji', 'craigslist'] },
     { id: 'GB', label: 'United Kingdom', cur: 'GBP', sites: ['facebook', 'vinted'] },
     { id: 'DE', label: 'Germany', cur: 'EUR', sites: ['kleinanzeigen', 'vinted', 'facebook'] },
@@ -2398,7 +2399,7 @@
   }
   function snipeCurOptions(selected) {
     const fx = fxInfo() || {};
-    const codes = [...new Set([...(fx.display_currencies || ['USD', 'GBP', 'EUR', 'CAD', 'AUD', 'PLN', 'SEK', 'DKK', 'CZK', 'CHF']), ...(selected ? [selected] : [])])];
+    const codes = [...new Set([...(fx.display_currencies || ['USD', 'MXN', 'GBP', 'EUR', 'CAD', 'AUD', 'PLN', 'SEK', 'DKK', 'CZK', 'CHF']), ...(selected ? [selected] : [])])];
     return `<option value="" ${selected ? '' : 'selected'}>Listing's currency</option>${codes.map((c) => `<option value="${c}" ${c === selected ? 'selected' : ''}>${c}</option>`).join('')}`;
   }
   function syncSnipeCurTags(form) {

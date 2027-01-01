@@ -169,6 +169,35 @@ class FacebookStatelessTests(unittest.TestCase):
         gets = [c for c in client.calls if "/marketplace/phoenix/search/" in c["url"]]
         self.assertEqual(len(gets), 1)
 
+    def test_mexico_city_accent_resolution_and_radius_suffix(self):
+        from vinted_platform import fx
+
+        self.assertAlmostEqual(fbm_bridge.resolve_location_coords("Ciudad de México")[0], 19.4326, places=3)
+        self.assertAlmostEqual(fbm_bridge.resolve_location_coords("Mérida")[0], 20.9674, places=3)
+        self.assertIn("MXN", fx.DISPLAY_CURRENCIES)
+        self.assertEqual(fx.site_currency("facebook", location="Guadalajara"), "MXN")
+        self.assertEqual(fx.site_currency("facebook", location="Mérida"), "MXN")
+        self.assertEqual(fx.listing_country({"site": "facebook", "currency": "MXN"}), "MX")
+
+        client = self._client(lambda req: FakeResponse(200, text=_gql([
+            _listing(8, title="ThinkPad T495s", formatted="MX$4,500", amount="4500.00", city="Monterrey"),
+        ])))
+        items = sites.fetch_facebook_items("thinkpad", location="Monterrey, 30km", http_client=client)
+        post = client.calls[1]
+        form = {k: v[0] for k, v in parse_qs(post["content"].decode()).items()}
+        v = json.loads(form["variables"])
+        self.assertEqual(v["params"]["browse_request_params"]["filter_radius_km"], 30)
+        self.assertEqual(items[0]["currency"], "MXN")
+        self.assertEqual(items[0]["price"], 4500.0)
+
+    def test_explicit_mxn_currency_not_overwritten_by_dollar_sign(self):
+        mx_edge = _listing(9, title="Italika 250z", formatted="$25,000", amount="25000.00", city="Pachuca")
+        mx_edge["node"]["listing"]["listing_price"]["currency"] = "MXN"
+        client = self._client(lambda req: FakeResponse(200, text=_gql([mx_edge])))
+        items = sites.fetch_facebook_items("250z", location="Pachuca", http_client=client)
+        self.assertEqual(items[0]["currency"], "MXN")
+        self.assertEqual(items[0]["price"], 25000.0)
+
 
 if __name__ == "__main__":
     unittest.main()
